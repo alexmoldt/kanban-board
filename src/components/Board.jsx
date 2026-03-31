@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import {
-  DndContext,
-  DragOverlay,
-  PointerSensor,
+  DndContext,       // Wrapper der aktiverer drag-and-drop for alle children
+  DragOverlay,      // Viser en "kopi" af kortet mens man trækker det
+  PointerSensor,    // Registrerer mus- og touch-input
   useSensor,
   useSensors,
-  closestCorners,
+  closestCorners,   // Algoritme der finder nærmeste drop-zone
 } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import { useBoard } from '../hooks/useBoard'
@@ -13,20 +13,31 @@ import Column from './Column'
 import Card from './Card'
 
 export default function Board() {
+  // Hent board-data og alle handlinger fra vores custom hook
   const { columns, cards, addCard, updateCard, deleteCard, moveCard, addColumn, deleteColumn } = useBoard()
+
+  // Det kort der aktivt bliver trukket — bruges til DragOverlay
   const [activeCard, setActiveCard] = useState(null)
+
+  // State til "tilføj kolonne" input-feltet
   const [newColTitle, setNewColTitle] = useState('')
   const [showAddCol, setShowAddCol] = useState(false)
 
+  // Konfigurer sensor: drag starter først efter man har bevæget musen 5px.
+  // Det forhindrer at klik utilsigtet starter et drag.
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
   )
 
+  // Kaldes når et drag begynder — gem det aktive kort så DragOverlay kan vise det
   function handleDragStart({ active }) {
     const card = cards.find(c => c.id === active.id)
     setActiveCard(card ?? null)
   }
 
+  // Kaldes løbende mens man trækker henover elementer.
+  // Hvis man trækker over en anden kolonne (ikke et andet kort), flyt kortet derover med det samme.
+  // Det giver den "live preview" effekt mens man er i gang med at trække.
   function handleDragOver({ active, over }) {
     if (!over) return
     const activeCard = cards.find(c => c.id === active.id)
@@ -38,8 +49,11 @@ export default function Board() {
     }
   }
 
+  // Kaldes når man slipper et kort.
+  // Bestemmer om kortet er sluppet oven på et andet kort (sæt det foran)
+  // eller direkte i en kolonne (sæt det sidst).
   function handleDragEnd({ active, over }) {
-    setActiveCard(null)
+    setActiveCard(null) // Ryd overlay
     if (!over) return
 
     const draggedCard = cards.find(c => c.id === active.id)
@@ -49,12 +63,15 @@ export default function Board() {
     const overColumn = columns.find(col => col.id === over.id)
 
     if (overCard) {
+      // Sluppet oven på et specifikt kort — placer det foran det kort
       moveCard(active.id, overCard.columnId, over.id)
     } else if (overColumn) {
+      // Sluppet i en tom kolonne eller kolonneområdet — placer sidst
       moveCard(active.id, overColumn.id, null)
     }
   }
 
+  // Tilføj ny kolonne hvis titlen ikke er tom
   function handleAddColumn() {
     if (!newColTitle.trim()) return
     addColumn(newColTitle.trim())
@@ -63,6 +80,7 @@ export default function Board() {
   }
 
   return (
+    // DndContext aktiverer drag-and-drop for alle kolonner og kort herinde
     <DndContext
       sensors={sensors}
       collisionDetection={closestCorners}
@@ -71,6 +89,7 @@ export default function Board() {
       onDragEnd={handleDragEnd}
     >
       <div className="flex gap-5 overflow-x-auto pb-6 items-start">
+        {/* Render alle kolonner og send kun de kort der tilhører den pågældende kolonne */}
         {columns.map(column => (
           <div key={column.id} className="group">
             <Column
@@ -84,7 +103,7 @@ export default function Board() {
           </div>
         ))}
 
-        {/* Add column */}
+        {/* Knap/formular til at tilføje en ny kolonne */}
         <div className="w-72 shrink-0">
           {showAddCol ? (
             <div className="bg-[#1a1d27] border border-[#2e3250] rounded-xl p-3">
@@ -125,6 +144,9 @@ export default function Board() {
         </div>
       </div>
 
+      {/* DragOverlay viser en "ghost" kopi af kortet mens man trækker det.
+          Det originale kort bliver halvt gennemsigtigt (opacity: 0.4 i Card.jsx),
+          og denne overlay følger musemarkøren. */}
       <DragOverlay>
         {activeCard && (
           <div className="rotate-2 opacity-90 pointer-events-none">

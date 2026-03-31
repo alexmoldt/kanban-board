@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 
+// Tilgængelige farver til label-badges
 const LABEL_COLORS = [
   { name: 'Indigo', value: '#6366f1' },
   { name: 'Amber', value: '#f59e0b' },
@@ -11,28 +12,37 @@ const LABEL_COLORS = [
   { name: 'Purple', value: '#8b5cf6' },
 ]
 
+// Bruges til både oprettelse (card=null) og redigering (card=eksisterende kort).
+// card?.title ?? '' bruger optional chaining: hvis card er null, fald tilbage på tom streng.
 export default function CardModal({ card, onClose, onSave, onDelete }) {
   const [title, setTitle] = useState(card?.title ?? '')
   const [description, setDescription] = useState(card?.description ?? '')
   const [label, setLabel] = useState(card?.label ?? '')
   const [labelColor, setLabelColor] = useState(card?.labelColor ?? '#6366f1')
 
+  // Valider at titlen ikke er tom, og kald derefter onSave med de opdaterede værdier.
+  // trim() fjerner mellemrum i starten og slutningen.
   function handleSave() {
     if (!title.trim()) return
     onSave({ title: title.trim(), description: description.trim(), label: label.trim(), labelColor })
   }
 
   return (
+    // Klik på baggrunden lukker modalen
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       onClick={onClose}
     >
+      {/* Halvt gennemsigtig baggrund med blur-effekt */}
       <motion.div
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
       />
+
+      {/* Modal-boksen. stopPropagation forhindrer at klik inde i modalen
+          bobler op og lukker den via baggrunds-onClick. */}
       <motion.div
         className="relative bg-[#1a1d27] border border-[#2e3250] rounded-2xl p-6 w-full max-w-md shadow-2xl"
         initial={{ opacity: 0, scale: 0.95, y: 10 }}
@@ -40,6 +50,7 @@ export default function CardModal({ card, onClose, onSave, onDelete }) {
         exit={{ opacity: 0, scale: 0.95 }}
         onClick={e => e.stopPropagation()}
       >
+        {/* Titel afhænger af om det er et nyt eller eksisterende kort */}
         <h2 className="text-white font-semibold text-lg mb-5">
           {card?.id ? 'Rediger kort' : 'Nyt kort'}
         </h2>
@@ -53,7 +64,7 @@ export default function CardModal({ card, onClose, onSave, onDelete }) {
               placeholder="Hvad skal laves?"
               value={title}
               onChange={e => setTitle(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && handleSave()}
+              onKeyDown={e => e.key === 'Enter' && handleSave()} // Gem med Enter
             />
           </div>
 
@@ -80,6 +91,7 @@ export default function CardModal({ card, onClose, onSave, onDelete }) {
 
           <div>
             <label className="text-xs text-slate-400 font-medium block mb-2">Label farve</label>
+            {/* Farve-vælger: klik på en cirkel for at vælge farve til label-badget */}
             <div className="flex gap-2 flex-wrap">
               {LABEL_COLORS.map(c => (
                 <button
@@ -88,6 +100,7 @@ export default function CardModal({ card, onClose, onSave, onDelete }) {
                   style={{
                     backgroundColor: c.value,
                     ringColor: labelColor === c.value ? c.value : 'transparent',
+                    // Outline viser hvilken farve der er valgt
                     outline: labelColor === c.value ? `2px solid ${c.value}` : '2px solid transparent',
                   }}
                   onClick={() => setLabelColor(c.value)}
@@ -98,7 +111,9 @@ export default function CardModal({ card, onClose, onSave, onDelete }) {
           </div>
         </div>
 
+        {/* Bundlinje: slet-knap til venstre (kun ved redigering), gem/annuller til højre */}
         <div className="flex items-center justify-between mt-6">
+          {/* Slet-knap vises kun når vi redigerer et eksisterende kort (card?.id) */}
           {card?.id && (
             <button
               onClick={onDelete}
@@ -114,6 +129,7 @@ export default function CardModal({ card, onClose, onSave, onDelete }) {
             >
               Annuller
             </button>
+            {/* Gem-knap er deaktiveret hvis titlen er tom */}
             <button
               onClick={handleSave}
               disabled={!title.trim()}
